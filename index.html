@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام الفواتير الشامل</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; font-size: 14px; }
+        * { box-sizing: border-box; }
+        
+        /* ------------- شاشة القفل المتقدمة ------------- */
+        #lock-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(240, 242, 245, 0.98); backdrop-filter: blur(8px);
+            z-index: 10000; display: flex; flex-direction: column; 
+            align-items: center; justify-content: center;
+        }
+        .lock-box {
+            background: #fff; padding: 30px; border-radius: 12px; text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15); width: 90%; max-width: 400px;
+            border-top: 5px solid #007bff;
+        }
+        .lock-box h2 { margin-top: 0; color: #333; }
+        .lock-box p { color: #666; font-size: 14px; margin-bottom: 15px; line-height: 1.6; }
+        .device-id-box {
+            background: #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 20px;
+            font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #d9534f;
+            user-select: all;
+        }
+        .lock-box input { 
+            width: 100%; padding: 12px; margin-bottom: 15px; border: 2px solid #ccc; 
+            border-radius: 5px; text-align: center; font-size: 18px; font-family: monospace;
+            text-transform: uppercase;
+        }
+        .lock-box button { 
+            background: #007bff; color: #fff; padding: 12px; border: none; 
+            border-radius: 5px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold;
+        }
+        .error-msg { color: #dc3545; margin-top: 10px; display: none; font-size: 13px; font-weight: bold; }
+        /* -------------------------------------- */
+
+        .container { display: flex; flex-direction: column; gap: 15px; max-width: 800px; margin: auto; }
+        .settings-panel { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 13px; color: #444; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-family: inherit; }
+        .section-title { margin: 15px 0 10px 0; padding-bottom: 5px; border-bottom: 2px solid #eee; color: #007bff; font-size: 15px; }
+        .highlight-select { border: 2px solid #007bff !important; background-color: #f8fbff; font-weight: bold; }
+
+        button { width: 100%; padding: 10px; border: none; border-radius: 5px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-view { background: #6f42c1; color: white; margin-top: 10px; }
+        .btn-danger { background: #dc3545; color: white; padding: 5px; font-size: 12px; }
+
+        .invoice-panel { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); min-height: 500px; }
+        .invoice-header { display: flex; flex-direction: column; align-items: center; text-align: center; border-bottom: 2px solid #eee; padding-bottom: 15px; margin-bottom: 15px; }
+        #logoPreview { max-width: 100px; max-height: 100px; display: none; margin-bottom: 10px; border-radius: 8px; }
+        .company-info h1 { margin: 0 0 5px 0; font-size: 20px; color: #333; }
+        .company-info p { margin: 2px 0; color: #666; font-size: 13px; }
+        .invoice-meta { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        .meta-box { background: #f8f9fa; padding: 10px; border-radius: 5px; font-size: 13px; }
+        .meta-box div { margin-bottom: 5px; }
+        .meta-box div:last-child { margin-bottom: 0; }
+        
+        .table-wrapper { width: 100%; overflow-x: auto; border-radius: 5px; border: 1px solid #dee2e6; }
+        table { width: 100%; border-collapse: collapse; min-width: 100%; }
+        th, td { border: 1px solid #dee2e6; padding: 8px 6px; text-align: center; font-size: 13px; }
+        th { background: #e9ecef; color: #333; }
+        .input-cell { border: none; width: 100%; text-align: center; background: transparent; padding: 4px 0; font-family: inherit; font-size: 13px; }
+        .desc-col { width: 55%; }
+        .qty-col { width: 20%; }
+        .price-col { width: 25%; }
+        .total-section { background: #e9ecef; padding: 12px; text-align: right; margin-top: 15px; font-weight: bold; border-radius: 5px; font-size: 18px; color: #333; }
+        .total-section span { color: #d9534f; margin-right: 5px; }
+
+        .exit-view-btn { display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #dc3545; color: white; padding: 12px 25px; border-radius: 50px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; width: auto; font-size: 16px; }
+        body.view-mode .settings-panel, body.view-mode .action-col, body.view-mode .btn-add-row { display: none; }
+        body.view-mode .exit-view-btn { display: block; }
+        body.view-mode .invoice-panel { box-shadow: none; padding: 5px; margin: 0; }
+        body.view-mode .input-cell { pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div id="lock-screen">
+    <div class="lock-box">
+        <h2>تفعيل النظام</h2>
+        <p>يرجى إرسال رقم الجهاز أدناه إلى الإدارة للحصول على كود التفعيل الخاص بك.</p>
+        <div style="font-size: 12px; color: #888; margin-bottom: 5px;">رقم جهازك:</div>
+        <div class="device-id-box" id="deviceIdDisplay">------</div>
+        <input type="text" id="activationCode" placeholder="أدخل كود الـ OLA هنا">
+        <button onclick="verifyCode()">تفعيل</button>
+        <div id="error-msg" class="error-msg">❌ الكود غير صحيح أو لا يطابق هذا الجهاز.</div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="settings-panel">
+        <h3 style="margin-top:0; color:#333; text-align: center;">إعدادات الفاتورة</h3>
+        <div class="form-group">
+            <label style="color: #007bff; font-size: 15px;">اختر المهنة (تجهيز القالب تلقائياً):</label>
+            <select id="professionSelect" class="highlight-select" onchange="changeTemplate(); saveDataToLocal();">
+                <option value="general">قالب عام (افتراضي)</option>
+                <option value="tech">تقنية وبرمجيات / خدمات إلكترونية</option>
+                <option value="auto">صيانة سيارات / ميكانيك</option>
+                <option value="medical">عيادة طبية / مختبر</option>
+                <option value="construction">مقاولات / بناء / ديكور</option>
+                <option value="glass">شركة زجاج وألمنيوم</option>
+                <option value="carpentry">منجرة / أثاث</option>
+                <option value="supermarket">سوبر ماركت / بقالة</option>
+                <option value="pharmacy">صيدلية</option>
+                <option value="restaurant">مطعم</option>
+                <option value="pastry">محل معجنات وحلويات</option>
+                <option value="plumbing">تمديدات صحية / سباكة</option>
+                <option value="electrical">كهربائي منازل</option>
+                <option value="cleaning">شركة تنظيفات</option>
+                <option value="design">تصميم جرافيك ومطابع</option>
+                <option value="salon_men">صالون حلاقة رجالي</option>
+                <option value="salon_women">صالون تجميل نسائي</option>
+                <option value="realestate">مكتب عقاري</option>
+                <option value="education">معهد تعليمي / دروس خصوصية</option>
+                <option value="lawyer">مكتب محاماة</option>
+                <option value="photography">استديو تصوير</option>
+                <option value="travel">مكتب سياحة وسفر</option>
+            </select>
+        </div>
+        
+        <div class="section-title">بيانات شركتك (تحفظ تلقائياً)</div>
+        <div class="form-group"><label>شعار الشركة (اللوغو)</label><input type="file" id="logoInput" accept="image/*"></div>
+        <div class="form-group"><label>اسم شركتك</label><input type="text" id="compNameInput" placeholder="اكتب اسم شركتك" onkeyup="updateInvoice()"></div>
+        <div class="form-group"><label>رقم هاتف شركتك</label><input type="text" id="compPhoneInput" placeholder="اكتب رقم هاتفك" onkeyup="updateInvoice()"></div>
+        <div class="form-group"><label>عنوان شركتك</label><input type="text" id="compAddressInput" placeholder="اكتب عنوانك" onkeyup="updateInvoice()"></div>
+        
+        <div class="section-title">بيانات العميل والفاتورة</div>
+        <div class="form-group"><label id="clientLabel">اسم العميل</label><input type="text" id="clientNameInput" placeholder="الاسم" onkeyup="updateInvoice()"></div>
+        <div class="form-group"><label>رقم الهاتف</label><input type="text" id="clientPhoneInput" placeholder="رقم الموبايل" onkeyup="updateInvoice()"></div>
+        <div class="form-group"><label>العنوان</label><input type="text" id="clientAddressInput" placeholder="المنطقة" onkeyup="updateInvoice()"></div>
+        <div class="form-group"><label>الرقم التسلسلي</label><input type="text" id="invNumInput" placeholder="مثال: 1001" onkeyup="updateInvoice()"></div>
+        <div class="form-group"><label>التاريخ</label><input type="date" id="invDateInput" onchange="updateInvoice()"></div>
+        <div class="form-group">
+            <label>العملة</label>
+            <select id="currencyInput" onchange="calculateTotal(); saveDataToLocal();">
+                <option value="$">دولار أمريكي ($)</option>
+                <option value="ل.ل">ليرة لبنانية (ل.ل)</option>
+                <option value="€">يورو (€)</option>
+                <option value="ر.س">ريال سعودي (ر.س)</option>
+                <option value="د.إ">درهم إماراتي (د.إ)</option>
+                <option value="">بدون عملة</option>
+            </select>
+        </div>
+        <button class="btn-view" onclick="enableViewMode()">👁️ عرض لقطة الشاشة</button>
+    </div>
+
+    <div class="invoice-panel">
+        <div class="invoice-header">
+            <img id="logoPreview" src="" alt="Logo">
+            <div class="company-info">
+                <h1 id="invCompName">اسم شركتك</h1>
+                <p>هاتف: <span id="invCompPhone">رقم هاتفك</span></p>
+                <p>العنوان: <span id="invCompAddress">عنوانك</span></p>
+            </div>
+        </div>
+        <div class="invoice-meta">
+            <div class="meta-box" style="display: flex; justify-content: space-between;">
+                <div><strong>رقم الفاتورة:</strong> <span id="invNumDisplay">---</span></div>
+                <div><strong>التاريخ:</strong> <span id="invDateDisplay"></span></div>
+            </div>
+            <div class="meta-box">
+                <div><strong id="invClientLabel">العميل:</strong> <span id="invClientName">---</span></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 5px;">
+                    <div><strong>الهاتف:</strong> <span id="invClientPhone">---</span></div>
+                    <div><strong>العنوان:</strong> <span id="invClientAddress">---</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="table-wrapper">
+            <table id="invoiceTable">
+                <thead><tr><th class="desc-col">البيان</th><th class="qty-col">الكمية</th><th class="price-col">السعر</th><th class="action-col">حذف</th></tr></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+        <button class="btn-success btn-add-row" onclick="addRow()" style="margin-top: 10px;">+ إضافة مادة</button>
+        <div class="total-section">الإجمالي النهائي: <span id="grandTotal">0 $</span></div>
+    </div>
+</div>
+
+<button class="exit-view-btn" onclick="disableViewMode()">🔙 العودة للتعديل</button>
+
+<script>
+    // --- نظام إنشاء البصمة والتحقق ---
+    let deviceId = localStorage.getItem("invoice_device_id");
+    if (!deviceId) {
+        deviceId = Math.floor(100000 + Math.random() * 900000).toString();
+        localStorage.setItem("invoice_device_id", deviceId);
+    }
+    document.getElementById("deviceIdDisplay").innerText = deviceId;
+
+    // --- تحميل البيانات المحفوظة عند فتح الصفحة ---
+    window.onload = function() {
+        if(localStorage.getItem("invoice_unlocked") === "true") {
+            document.getElementById("lock-screen").style.display = "none";
+        }
+        
+        // استرجاع بيانات الشركة
+        if(localStorage.getItem("inv_compName")) document.getElementById('compNameInput').value = localStorage.getItem("inv_compName");
+        if(localStorage.getItem("inv_compPhone")) document.getElementById('compPhoneInput').value = localStorage.getItem("inv_compPhone");
+        if(localStorage.getItem("inv_compAddress")) document.getElementById('compAddressInput').value = localStorage.getItem("inv_compAddress");
+        
+        // استرجاع آخر رقم فاتورة
+        if(localStorage.getItem("inv_lastNum")) document.getElementById('invNumInput').value = localStorage.getItem("inv_lastNum");
+        
+        // استرجاع المهنة والعملة
+        if(localStorage.getItem("inv_profession")) document.getElementById('professionSelect').value = localStorage.getItem("inv_profession");
+        if(localStorage.getItem("inv_currency")) document.getElementById('currencyInput').value = localStorage.getItem("inv_currency");
+
+        // استرجاع اللوغو
+        const savedLogo = localStorage.getItem("inv_logo");
+        if(savedLogo) {
+            document.getElementById('logoPreview').src = savedLogo;
+            document.getElementById('logoPreview').style.display = 'block';
+        }
+
+        document.getElementById('invDateInput').valueAsDate = new Date();
+        changeTemplate(); // بناء الجدول حسب المهنة المحفوظة
+    };
+
+    function verifyCode() {
+        const userInput = document.getElementById("activationCode").value.trim().toUpperCase();
+        let secretFormula = (parseInt(deviceId) * 83) + 104829;
+        let expectedCode = "OLA" + secretFormula.toString().padStart(8, '0');
+
+        if(userInput === expectedCode) {
+            localStorage.setItem("invoice_unlocked", "true");
+            document.getElementById("lock-screen").style.display = "none";
+        } else {
+            document.getElementById("error-msg").style.display = "block";
+        }
+    }
+
+    // حفظ البيانات محلياً
+    function saveDataToLocal() {
+        localStorage.setItem("inv_compName", document.getElementById('compNameInput').value);
+        localStorage.setItem("inv_compPhone", document.getElementById('compPhoneInput').value);
+        localStorage.setItem("inv_compAddress", document.getElementById('compAddressInput').value);
+        localStorage.setItem("inv_lastNum", document.getElementById('invNumInput').value);
+        localStorage.setItem("inv_profession", document.getElementById('professionSelect').value);
+        localStorage.setItem("inv_currency", document.getElementById('currencyInput').value);
+    }
+
+    // حفظ اللوغو عند اختياره
+    document.getElementById('logoInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const base64String = event.target.result;
+                document.getElementById('logoPreview').src = base64String;
+                document.getElementById('logoPreview').style.display = 'block';
+                localStorage.setItem("inv_logo", base64String); // حفظ اللوغو كـ نص
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // قوالب المهن
+    const templates = {
+        general: { clientLabelText: "العميل", items: ["البيان / وصف المنتج"] },
+        tech: { clientLabelText: "العميل", items: ["برمجة وتطوير", "صيانة برمجيات", "تجديد اشتراك"] },
+        auto: { clientLabelText: "صاحب السيارة", items: ["أجور يد / صيانة", "قطع غيار", "غيار زيت / فلاتر"] },
+        medical: { clientLabelText: "المريض", items: ["كشفية طبية", "إجراء طبي / تحليل", "مراجعة"] },
+        construction: { clientLabelText: "الزبون / المشروع", items: ["أجور عمال / مقاولة", "مواد بناء", "تمديدات صحية / كهربائية"] },
+        glass: { clientLabelText: "الزبون", items: ["تفصيل زجاج", "ألمنيوم ومقاطع", "أجور تركيب"] },
+        carpentry: { clientLabelText: "الزبون", items: ["تفصيل خشب / أثاث", "صيانة وإصلاح", "أجور عمل"] },
+        supermarket: { clientLabelText: "الزبون", items: ["مواد غذائية", "معلبات وأجبان", "مواد تنظيف"] },
+        pharmacy: { clientLabelText: "المريض", items: ["أدوية وعلاجات", "مستحضرات تجميل / عناية", "مستلزمات طبية"] },
+        restaurant: { clientLabelText: "الزبون", items: ["وجبات طعام", "مشروبات", "خدمة / توصيل"] },
+        pastry: { clientLabelText: "الزبون", items: ["معجنات مشكلة", "حلويات / كيك", "طلبية تواصي"] },
+        plumbing: { clientLabelText: "الزبون", items: ["تمديدات صحية", "قطع غيار ومواسير", "أجور صيانة"] },
+        electrical: { clientLabelText: "الزبون", items: ["صيانة كهربائية", "كابلات وقطع", "أجور عمل"] },
+        cleaning: { clientLabelText: "العميل", items: ["تنظيف منازل / مكاتب", "غسيل سجاد / مفروشات", "مواد تنظيف"] },
+        design: { clientLabelText: "العميل", items: ["تصميم جرافيك / لوجو", "طباعة ورقية", "لوحات وإعلانات"] },
+        salon_men: { clientLabelText: "الزبون", items: ["حلاقة شعر وذقن", "عناية بالبشرة / ماسك", "مستحضرات عناية"] },
+        salon_women: { clientLabelText: "الزبونة", items: ["تسريح وصبغ شعر", "مكياج وتجهيز", "عناية بالبشرة والأظافر"] },
+        realestate: { clientLabelText: "العميل", items: ["عمولة بيع / شراء", "عمولة إيجار", "استشارات عقارية"] },
+        education: { clientLabelText: "الطالب", items: ["قسط دورة تعليمية", "ملازم وكتب", "رسوم تسجيل"] },
+        lawyer: { clientLabelText: "الموكل", items: ["استشارة قانونية", "أتعاب قضية", "رسوم محكمة"] },
+        photography: { clientLabelText: "العميل", items: ["تصوير مناسبة / جلسة", "طباعة صور", "ألبوم وتعديل"] },
+        travel: { clientLabelText: "المسافر", items: ["تذكرة طيران", "حجز فندق", "فيزا / تأشيرة"] }
+    };
+
+    function changeTemplate() {
+        const prof = document.getElementById('professionSelect').value;
+        const template = templates[prof];
+        document.getElementById('clientLabel').innerText = "اسم " + template.clientLabelText;
+        document.getElementById('invClientLabel').innerText = template.clientLabelText + ":";
+        document.getElementById('tableBody').innerHTML = '';
+        template.items.forEach(itemDesc => { addRow(itemDesc); });
+        updateInvoice();
+    }
+
+    function updateInvoice() {
+        document.getElementById('invCompName').innerText = document.getElementById('compNameInput').value || 'اسم شركتك';
+        document.getElementById('invCompPhone').innerText = document.getElementById('compPhoneInput').value || 'رقم هاتفك';
+        document.getElementById('invCompAddress').innerText = document.getElementById('compAddressInput').value || 'عنوانك';
+        document.getElementById('invClientName').innerText = document.getElementById('clientNameInput').value || '---';
+        document.getElementById('invClientPhone').innerText = document.getElementById('clientPhoneInput').value || '---';
+        document.getElementById('invClientAddress').innerText = document.getElementById('clientAddressInput').value || '---';
+        document.getElementById('invNumDisplay').innerText = document.getElementById('invNumInput').value || '---';
+        document.getElementById('invDateDisplay').innerText = document.getElementById('invDateInput').value;
+        
+        saveDataToLocal(); // استدعاء دالة الحفظ مع كل تغيير
+    }
+
+    function addRow(defaultText = "") {
+        const tbody = document.getElementById('tableBody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input type="text" class="input-cell" placeholder="البيان" value="${defaultText}"></td>
+            <td><input type="number" class="input-cell qty" placeholder="الكمية" value="" min="1" onchange="calculateTotal()" onkeyup="calculateTotal()"></td>
+            <td><input type="number" class="input-cell price" placeholder="السعر" value="" min="0" onchange="calculateTotal()" onkeyup="calculateTotal()"></td>
+            <td class="action-col"><button class="btn-danger" onclick="removeRow(this)">X</button></td>
+        `;
+        tbody.appendChild(tr);
+        calculateTotal();
+    }
+
+    function removeRow(btn) { btn.closest('tr').remove(); calculateTotal(); }
+
+    function calculateTotal() {
+        let grandTotal = 0;
+        const currency = document.getElementById('currencyInput').value;
+        document.querySelectorAll('#tableBody tr').forEach(row => {
+            const qty = parseFloat(row.querySelector('.qty').value) || 0;
+            const price = parseFloat(row.querySelector('.price').value) || 0;
+            const effectiveQty = (qty === 0 && row.querySelector('.qty').value === "") ? 1 : qty;
+            grandTotal += (effectiveQty * price);
+        });
+        document.getElementById('grandTotal').innerText = grandTotal + ' ' + currency;
+    }
+
+    function enableViewMode() { document.body.classList.add('view-mode'); window.scrollTo(0, 0); }
+    function disableViewMode() { document.body.classList.remove('view-mode'); }
+</script>
+
+</body>
+</html>
